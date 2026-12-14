@@ -1,21 +1,25 @@
-## v0.9.8（2026-11-29）
-
-### 新增
-
-- Agent 会话支持在用户消息和模型回复卡片上分别切换分支。
-  - 在用户卡片上重新发送原文或编辑后发送，会创建新的用户分支，原分支及其后续对话会保留。
-  - 在模型卡片上重新生成，可保留同一条用户消息的多个回复，并沿任一回复继续追问。
-  - 切回分支时会回到上次查看的后续消息，并恢复该分支的追问草稿。
-  - 旧会话和导入的旧备份也能在卡片上切换已有分支。
+## v0.10.2（2026-12-14）
 
 ### 变更
 
-- 设置、尺寸弹窗和参数面板中独立显示的输入字段名统一为普通文字，点击字段名不会将光标移入输入框。
+- 设置页桌面端侧栏宽度改为按当前语言最长标签自适应，收紧中文界面下的多余留白，并在切换标签时保持侧栏宽度稳定不抖动。
+- 精简云同步基线升级与预置配置回退、Google 流式断流兜底及全屏预览焦点相关的内部实现。
 
 ### 修复
 
-- 修复刷新后画廊草稿可能出现在 Agent 输入框的问题。
-- 修复草稿参考图加载期间继续输入可能导致附件无法恢复的问题。
-- 修复退出隐私模式后发送追问可能意外创建新分支的问题。
-- 修复删除图片任务或其中一张结果后，Agent 会话中的历史图号可能指向其他图片的问题。
-- 修复 Agent 在带遮罩的会话中重试时，遮罩可能未应用到指定底图的问题。
+- 修复触屏设备上点击外部关闭气泡提示后，多处界面提示需再次触发两次才能重新显示的问题。
+- 修复自定义服务商仅排除个别压缩率值时，参数提示气泡与 CLI 参数查询展开过多离散数值的问题。
+
+---
+
+## v0.10.2 (2026-12-14)
+
+### Changed
+
+- Changed the desktop settings sidebar to adapt its width to the longest tab label in the current language, reducing excess whitespace in Chinese while keeping the sidebar width stable when switching tabs.
+- Simplified internal implementations for cloud sync baseline upgrades and preset fallbacks, Google stream interruption handling, and lightbox focus management.
+
+### Fixed
+
+- Fixed an issue on touch devices where dismissing a tooltip by tapping outside required two attempts to show it again across multiple UI controls.
+- Fixed an issue where excluding individual compression values in a custom provider could expand excessively long discrete value lists in parameter tooltips and CLI parameter queries.
