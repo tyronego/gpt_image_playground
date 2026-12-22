@@ -1,8 +1,7 @@
-import { useEffect, useMemo, useRef, useState, type ReactNode, type TouchEvent as ReactTouchEvent } from 'react'
+import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { createPortal } from 'react-dom'
 import type { ImageEditNode, ImageEditTree } from '../../lib/imageEditTree'
 import { useDialogLayer } from '../../hooks/useDialogLayer'
-import { useTooltip } from '../../hooks/useTooltip'
 import { getImageEditAncestorIds } from '../../lib/imageEditTree'
 import { ensureImageCached, ensureImageDimensionsCached, ensureImageThumbnailCached, getCachedImage, subscribeImageThumbnail } from '../../lib/imageCache'
 import { getTaskPromptText } from '../../lib/promptImageMentions'
@@ -10,7 +9,7 @@ import { formatImageRatio } from '../../lib/size'
 import { getTaskOutputSlots } from '../../lib/taskState'
 import { useStore } from '../../store'
 import { ChevronRightIcon, CloseIcon, GitBranchIcon } from '../icons'
-import ViewportTooltip from '../ViewportTooltip'
+import TruncatedText from '../TruncatedText'
 import { TaskImageStage } from './TaskMediaViewer'
 import { t, useLanguage } from '../../lib/i18n'
 
@@ -38,51 +37,6 @@ function Thumb({ imageId, className }: { imageId: string; className: string }) {
   const src = useThumbnailSrc(imageId)
   if (src) return <img src={src} data-image-id={imageId} alt="" draggable={false} className={`${className} object-cover`} />
   return <span className={`${className} block bg-fill`} />
-}
-
-/** 仅在文本发生横向或纵向截断时展示气泡，避免未截断内容弹出多余提示 */
-function TruncatedText({ text, as = 'span', className }: { text: string; as?: 'p' | 'span'; className: string }) {
-  const ref = useRef<HTMLParagraphElement & HTMLSpanElement>(null)
-  const lastTouchAtRef = useRef(0)
-  const tooltip = useTooltip()
-
-  useEffect(() => {
-    tooltip.dismiss()
-  }, [text, tooltip.dismiss])
-
-  const isTruncated = () => {
-    const el = ref.current
-    return Boolean(el && (el.scrollWidth > el.clientWidth + 1 || el.scrollHeight > el.clientHeight + 1))
-  }
-
-  const showIfTruncated = () => {
-    if (isTruncated()) tooltip.show()
-  }
-
-  const handlers = {
-    ...tooltip.handlers,
-    onMouseEnter: () => {
-      // 忽略触屏轻点后浏览器补发的兼容 mouseenter，移动端仅靠长按展开气泡
-      if (Date.now() - lastTouchAtRef.current < 800) return
-      showIfTruncated()
-    },
-    onFocus: showIfTruncated,
-    onTouchStart: (e: ReactTouchEvent) => {
-      lastTouchAtRef.current = Date.now()
-      if (!isTruncated()) return
-      tooltip.handlers.onTouchStart(e)
-    },
-  }
-
-  const Tag = as
-  return (
-    <Tag ref={ref} className={className} {...handlers}>
-      {text}
-      <ViewportTooltip {...tooltip.tooltipProps} className="max-w-[min(24rem,calc(100vw-1.5rem))] whitespace-pre-wrap break-words">
-        {text}
-      </ViewportTooltip>
-    </Tag>
-  )
 }
 
 function formatTreeStats(tree: ImageEditTree) {
@@ -356,18 +310,18 @@ export default function ImageEditTreeModal({ tree, onClose }: ImageEditTreeModal
           <div className="flex min-w-0 items-center gap-2">
             <GitBranchIcon className="h-5 w-5 shrink-0 text-tone-blue" />
             <h3 className="shrink-0 text-base font-bold text-fg">{t('imageEditTree.title')}</h3>
-            <TruncatedText text={formatTreeStats(tree)} className="min-w-0 truncate rounded-full bg-fill px-2 py-0.5 text-xs text-fg-muted" />
+            <TruncatedText text={formatTreeStats(tree)} showOnClick className="min-w-0 truncate rounded-full bg-fill px-2 py-0.5 text-xs text-fg-muted" />
           </div>
           <button type="button" onClick={onClose} className="modal-close" aria-label={t('common.close')}>
             <CloseIcon className="h-5 w-5" />
           </button>
         </div>
 
-        <div className="flex min-h-0 flex-1 flex-col md:flex-row">
+        <div className="flex min-h-0 flex-1 flex-col overflow-y-auto overscroll-contain md:flex-row md:overflow-hidden">
           {/* 预览：移动端固定在树上方，桌面端位于左栏 */}
           <div className="flex shrink-0 flex-col border-b border-line md:w-[54%] md:border-b-0 md:border-r">
             <TaskImageStage
-              className="h-48 sm:h-56 md:h-auto md:min-h-0 md:flex-1"
+              className="h-48 max-h-[40dvh] sm:h-56 md:h-auto md:max-h-none md:min-h-0 md:flex-1"
               src={stageSrc}
               imageId={selectedImageId}
               ratio={dims.id === selectedImageId ? dims.ratio : ''}
@@ -382,22 +336,24 @@ export default function ImageEditTreeModal({ tree, onClose }: ImageEditTreeModal
             />
 
             <div className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-3 gap-y-2 border-t border-line px-3 py-2.5 md:px-4 md:py-3.5">
-              <TruncatedText as="p" text={getNodePrompt(selectedNode)} className="col-span-2 line-clamp-2 text-sm leading-5 text-fg-body" />
-              <div className="flex min-w-0 items-center gap-1.5 text-xs text-fg-faint">
+              <TruncatedText as="p" text={getNodePrompt(selectedNode)} showOnClick className="col-span-2 line-clamp-2 text-sm leading-5 text-fg-body" />
+              <div className="flex min-w-0 flex-wrap items-center gap-x-1.5 gap-y-1 text-xs text-fg-faint sm:flex-nowrap">
                 {selectedTask ? (
                   <>
-                    <span className="shrink-0 tabular-nums">{formatShortTime(selectedTask.createdAt, language)}</span>
-                    {selectedTask.apiModel && (
-                      <>
-                        <span aria-hidden>·</span>
-                        <TruncatedText text={selectedTask.apiModel} className="min-w-0 truncate" />
-                      </>
-                    )}
+                    <span className="flex min-w-0 max-w-full items-center gap-1.5">
+                      <span className="shrink-0 tabular-nums">{formatShortTime(selectedTask.createdAt, language)}</span>
+                      {selectedTask.apiModel && (
+                        <>
+                          <span aria-hidden>·</span>
+                          <TruncatedText text={selectedTask.apiModel} showOnClick className="min-w-0 truncate" />
+                        </>
+                      )}
+                    </span>
                     {references.length > 0 && (
                       <button
                         type="button"
                         onClick={() => setLightboxImageId(references[0], references)}
-                        className="ml-0.5 flex shrink-0 items-center gap-1 rounded-md bg-fill py-0.5 pl-0.5 pr-1.5 text-fg-muted transition hover:bg-fill-hover"
+                        className="flex shrink-0 items-center gap-1 rounded-md bg-fill py-0.5 pl-0.5 pr-1.5 text-fg-muted transition hover:bg-fill-hover sm:ml-0.5"
                       >
                         <Thumb imageId={references[0]} className="h-4 w-4 rounded-sm" />
                         {t('imageEditTree.extraReferences', { count: references.length })}
@@ -405,7 +361,7 @@ export default function ImageEditTreeModal({ tree, onClose }: ImageEditTreeModal
                     )}
                   </>
                 ) : (
-                  <TruncatedText text={t('imageEditTree.externalSourceHint')} className="truncate" />
+                  <TruncatedText text={t('imageEditTree.externalSourceHint')} showOnClick className="truncate" />
                 )}
               </div>
               {selectedTask && (isCurrentSelection ? (
@@ -423,7 +379,7 @@ export default function ImageEditTreeModal({ tree, onClose }: ImageEditTreeModal
             </div>
           </div>
 
-          <div ref={treeScrollRef} className="min-h-0 min-w-0 flex-1 overflow-y-auto overflow-x-hidden overscroll-contain scroll-smooth p-3 md:w-[46%] md:p-4">
+          <div ref={treeScrollRef} className="min-h-[12rem] min-w-0 flex-1 overflow-y-auto overflow-x-hidden overscroll-contain scroll-smooth p-3 md:min-h-0 md:w-[46%] md:p-4">
             {renderCard(tree.root)}
             {renderChildren(tree.root, 1)}
           </div>
